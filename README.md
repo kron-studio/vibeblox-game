@@ -1,4 +1,4 @@
-# vibeblox-game :3
+# vibeblox-game
 
 เกม Roblox ของทีม **Vibeblox** — เขียนโค้ดเป็นไฟล์ (Luau + Rojo) ใช้ git ทำงานร่วมกัน และใช้ AI (Claude / Antigravity) ช่วยเขียน
 
