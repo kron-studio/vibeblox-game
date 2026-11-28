@@ -1,0 +1,47 @@
+name: Discord PR notify
+
+on:
+  pull_request:
+    types: [opened, reopened, closed]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ACTION: ${{ github.event.action }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          USER: ${{ github.event.sender.login }}
+          USER_URL: ${{ github.event.sender.html_url }}
+          AVATAR: ${{ github.event.sender.avatar_url }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+          REPO_URL: ${{ github.event.repository.html_url }}
+        run: |
+          case "$ACTION" in
+            closed) [ "$MERGED" = "true" ] && VERB="merged" || VERB="closed" ;;
+            *) VERB="$ACTION" ;;
+          esac
+
+          DESC="[$USER]($USER_URL) $VERB pull request [#$NUMBER *$TITLE*]($PR_URL) in [$OWNER / $REPO]($REPO_URL)
+          \`$HEAD\` → \`$BASE\`"
+
+          jq -n \
+            --arg user "$USER" --arg avatar "$AVATAR" --arg url "$USER_URL" \
+            --arg desc "$DESC" --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{username: "github", embeds: [{
+                author: {name: $user, icon_url: $avatar, url: $url},
+                description: $desc,
+                color: 16542502,
+                timestamp: $ts
+            }]}' \
+          | curl -sS --fail-with-body -H "Content-Type: application/json" -d @- "$WEBHOOK"
