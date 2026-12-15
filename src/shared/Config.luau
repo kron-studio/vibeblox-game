@@ -9,7 +9,7 @@ local Config = {}
 Config.DATASTORE_NAME = "PlayerData_v1" -- เปลี่ยนเวอร์ชันเมื่อโครงสร้างข้อมูลเปลี่ยนแบบเข้ากันไม่ได้
 Config.AUTOSAVE_INTERVAL = 60
 Config.STARTING_COINS = 0
-Config.STARTING_GEMS = 0
+Config.STARTING_GEMS = 30 -- พอสุ่มไข่แรกได้ (สุ่มด้วย Gems)
 
 -- ---------- Dev ----------
 -- UserId ที่ใช้ปุ่ม dev ได้ในเกมจริง (ใน Studio ใช้ได้ทุกคนอยู่แล้ว)
@@ -21,16 +21,43 @@ Config.DEV_USER_IDS = {} :: { number }
 -- Skills = สกิลเผ่า (ปลดที่ RACE_SKILL_UNLOCK_LEVEL) · Effect ดูรายการใน Formulas.playerStats
 --   Damage/AttackSpeed/DamageReduction/CritChance/CoinBonus/Lifesteal = สัดส่วน (0.1 = 10%)
 --   Range/WalkSpeed = ค่าบวกตรงๆ
-Config.RACE_ORDER = { "Elf", "Dragon", "Vampire", "Lich", "Fairy" }
+-- ⚠️ เผ่าชุดใหม่ตาม GDD (14 ธ.ค.) — ค่าพลัง/สกิลทั้งหมดเป็นค่าชั่วคราว รอทีมเคาะ (GDD 3.1–3.2)
+Config.RACE_ORDER = { "Undine", "Elf", "Dragon", "Angel", "Demon" }
 Config.RACES = {
+	Undine = {
+		Name = "Undine",
+		Description = "ฟื้นเลือดทุกครั้งที่ตี",
+		Damage = 1,
+		Health = 1.1,
+		Range = 12,
+		AttackCooldown = 0.45,
+		WalkSpeed = 17,
+		Lifesteal = 0.1,
+		Skills = {
+			{
+				Id = "TidalHeal",
+				Name = "Tidal Heal",
+				Description = "ฟื้นเลือด +4%",
+				Effect = "Lifesteal",
+				PerRank = 0.04,
+			},
+			{
+				Id = "FlowingGuard",
+				Name = "Flowing Guard",
+				Description = "โดนดาเมจน้อยลง 5%",
+				Effect = "DamageReduction",
+				PerRank = 0.05,
+			},
+		},
+	},
 	Elf = {
 		Name = "Elf",
-		Description = "ตีได้ไกล",
+		Description = "วิ่งเร็ว ตีได้ไกล",
 		Damage = 1,
-		Health = 1,
+		Health = 0.95,
 		Range = 18,
 		AttackCooldown = 0.45,
-		WalkSpeed = 18,
+		WalkSpeed = 22,
 		Lifesteal = 0,
 		Skills = {
 			{
@@ -41,11 +68,11 @@ Config.RACES = {
 				PerRank = 2,
 			},
 			{
-				Id = "NaturesGrace",
-				Name = "Nature's Grace",
-				Description = "ตีเร็วขึ้น 8%",
-				Effect = "AttackSpeed",
-				PerRank = 0.08,
+				Id = "GaleStep",
+				Name = "Gale Step",
+				Description = "เดินเร็ว +1.5",
+				Effect = "WalkSpeed",
+				PerRank = 1.5,
 			},
 		},
 	},
@@ -75,85 +102,62 @@ Config.RACES = {
 			},
 		},
 	},
-	Vampire = {
-		Name = "Vampire",
-		Description = "ดูดเลือดทุกครั้งที่ตี",
-		Damage = 1,
+	Angel = {
+		Name = "Angel",
+		Description = "ตีเร็ว ได้ Coins เพิ่ม",
+		Damage = 0.95,
 		Health = 1,
-		Range = 10,
-		AttackCooldown = 0.45,
-		WalkSpeed = 17,
-		Lifesteal = 0.12,
+		Range = 12,
+		AttackCooldown = 0.35,
+		WalkSpeed = 18,
+		Lifesteal = 0,
 		Skills = {
 			{
-				Id = "BloodThirst",
-				Name = "Blood Thirst",
-				Description = "ดูดเลือด +4%",
-				Effect = "Lifesteal",
-				PerRank = 0.04,
+				Id = "HolyGrace",
+				Name = "Holy Grace",
+				Description = "ตีเร็วขึ้น 8%",
+				Effect = "AttackSpeed",
+				PerRank = 0.08,
 			},
 			{
-				Id = "CrimsonStrike",
-				Name = "Crimson Strike",
+				Id = "Blessing",
+				Name = "Blessing",
+				Description = "ได้ Coins +10%",
+				Effect = "CoinBonus",
+				PerRank = 0.1,
+			},
+		},
+	},
+	Demon = {
+		Name = "Demon",
+		Description = "ดาเมจแรง แต่ HP ต่ำ",
+		Damage = 1.35,
+		Health = 0.85,
+		Range = 10,
+		AttackCooldown = 0.5,
+		WalkSpeed = 16,
+		Lifesteal = 0,
+		Skills = {
+			{
+				Id = "Hellfire",
+				Name = "Hellfire",
+				Description = "ดาเมจ +10%",
+				Effect = "Damage",
+				PerRank = 0.1,
+			},
+			{
+				Id = "CruelStrike",
+				Name = "Cruel Strike",
 				Description = "โอกาสคริติคอล +6%",
 				Effect = "CritChance",
 				PerRank = 0.06,
 			},
 		},
 	},
-	Lich = {
-		Name = "Lich",
-		Description = "ดาเมจแรง แต่ HP ต่ำ",
-		Damage = 1.35,
-		Health = 0.85,
-		Range = 12,
-		AttackCooldown = 0.5,
-		WalkSpeed = 16,
-		Lifesteal = 0,
-		Skills = {
-			{
-				Id = "ArcanePower",
-				Name = "Arcane Power",
-				Description = "ดาเมจ +10%",
-				Effect = "Damage",
-				PerRank = 0.1,
-			},
-			{
-				Id = "BoneWard",
-				Name = "Bone Ward",
-				Description = "โดนดาเมจน้อยลง 5%",
-				Effect = "DamageReduction",
-				PerRank = 0.05,
-			},
-		},
-	},
-	Fairy = {
-		Name = "Fairy",
-		Description = "ตีเร็ว เดินเร็ว",
-		Damage = 0.9,
-		Health = 0.95,
-		Range = 10,
-		AttackCooldown = 0.32,
-		WalkSpeed = 24,
-		Lifesteal = 0,
-		Skills = {
-			{
-				Id = "PixieDust",
-				Name = "Pixie Dust",
-				Description = "ได้ Coins +10%",
-				Effect = "CoinBonus",
-				PerRank = 0.1,
-			},
-			{
-				Id = "Flutter",
-				Name = "Flutter",
-				Description = "เดินเร็ว +1.5",
-				Effect = "WalkSpeed",
-				PerRank = 1.5,
-			},
-		},
-	},
 }
+-- เปลี่ยนเผ่า (ผู้เล่นทั่วไป): จ่าย Rebirth Token · คืน Skill Points ทั้งหมดให้อัปใหม่
+-- (จ่ายด้วย Robux = ต้องสร้าง Developer Product ก่อน — ยังไม่ทำ)
+Config.RACE_CHANGE_TOKEN_COST = 1
 
 -- ---------- ต่อสู้ (ผู้เล่น) ----------
 Config.BASE_DAMAGE = 10
@@ -198,6 +202,7 @@ Config.REBIRTH_BASE_COST = 5000
 Config.REBIRTH_COST_GROWTH = 2.5
 Config.REBIRTH_BONUS = 0.5 -- +50% Coins/พลังถาวรต่อครั้ง
 Config.REBIRTH_TOKENS = 1
+-- Rebirth รีเซ็ต: Coins, ด่าน, Level/XP, Skill Points และ skill tree ทั้งหมด (สัตว์ยังอยู่ — GDD 3.8)
 
 -- ---------- มอน ----------
 -- ค่าพื้นฐาน — แต่ละด่านคูณด้วย HealthMultiplier / DamageMultiplier / RewardMultiplier ของด่านนั้น
@@ -238,7 +243,7 @@ Config.ENEMY_ATTACK_REACH = 4 -- ระยะตี (บวกขนาดตั
 Config.ENEMY_RESPAWN_TIME = 3
 Config.BOSS_RESPAWN_TIME = 45
 Config.BOSS_GEMS = 25
-Config.MOB_GEM_CHANCE = 0.02 -- โอกาสดรอป 1 Gem (ให้คนที่ตีแรงสุด)
+Config.MOB_GEM_CHANCE = 0.05 -- โอกาสดรอป 1 Gem (ให้คนที่ตีแรงสุด)
 Config.KILL_CREDIT_MIN_SHARE = 0.1 -- ต้องทำดาเมจ ≥ 10% ถึงนับความคืบหน้าด่าน
 
 -- ---------- Stage (โลก 1) ----------
@@ -300,17 +305,35 @@ Config.SUMMON_XP_SHARE = 0.5 -- สัตว์ในทีมได้ XP = XP 
 Config.SUMMON_XP_BASE = 15
 Config.SUMMON_XP_EXPONENT = 1.4
 Config.SUMMON_LEVEL_BONUS = 0.1 -- +10% พลังต่อเลเวล
+Config.SUMMON_BASE_HEALTH = 60 -- HP สัตว์ = ค่านี้ × Health ของบทบาท × ตัวคูณความหายาก × เลเวล
 
-Config.ELEMENT_ORDER = { "Fire", "Water", "Nature", "Light", "Shadow" }
+Config.ELEMENT_ORDER = { "Water", "Wind", "Fire", "Light", "Shadow" }
 Config.RARITY_ORDER = { "Common", "Rare", "Epic", "Legendary", "Mythic" }
--- MaxLevel = เลเวลตันของสัตว์ระดับนั้น
+-- MaxLevel = เลเวลตันของสัตว์ระดับนั้น · SellValue = Coins ที่ได้ตอนปล่อย (× เลเวล)
 Config.RARITIES = {
-	Common = { Multiplier = 1, MaxLevel = 20 },
-	Rare = { Multiplier = 1.6, MaxLevel = 30 },
-	Epic = { Multiplier = 2.6, MaxLevel = 40 },
-	Legendary = { Multiplier = 4.2, MaxLevel = 50 },
-	Mythic = { Multiplier = 7, MaxLevel = 60 },
+	Common = { Multiplier = 1, MaxLevel = 20, SellValue = 10 },
+	Rare = { Multiplier = 1.6, MaxLevel = 30, SellValue = 30 },
+	Epic = { Multiplier = 2.6, MaxLevel = 40, SellValue = 100 },
+	Legendary = { Multiplier = 4.2, MaxLevel = 50, SellValue = 400 },
+	Mythic = { Multiplier = 7, MaxLevel = 60, SellValue = 2000 },
 }
+
+-- บทบาทสัตว์ (GDD 3.4) · มอนเลือกเป้าตาม TargetPriority น้อยก่อน: Defender → Attacker → Supporter → ผู้เล่น
+-- Health/Damage = ตัวคูณ · Heal = ฟื้น HP เจ้าของ (สัดส่วน MaxHealth) ทุกครั้งที่ตี · RespawnTime = วินาทีหลังตาย
+Config.ROLE_ORDER = { "Defender", "Attacker", "Supporter" }
+Config.ROLES = {
+	Defender = { Name = "Defender", Health = 3, Damage = 0.6, Heal = 0, RespawnTime = 8, TargetPriority = 1 },
+	Attacker = { Name = "Attacker", Health = 1, Damage = 1.3, Heal = 0, RespawnTime = 6, TargetPriority = 2 },
+	Supporter = {
+		Name = "Supporter",
+		Health = 1.3,
+		Damage = 0.4,
+		Heal = 0.03,
+		RespawnTime = 6,
+		TargetPriority = 3,
+	},
+}
+Config.PLAYER_TARGET_PRIORITY = 4
 
 -- ระยะใกล้: วิ่งเข้าไปตี · ระยะไกล: ยืนห่างแล้วยิง (Reach = ระยะที่ตีถึง)
 Config.ATTACK_TYPES = {
@@ -318,39 +341,110 @@ Config.ATTACK_TYPES = {
 	Ranged = { Name = "ระยะไกล", Damage = 6, AttackCooldown = 1.2, Speed = 20, Reach = 18 },
 }
 
+-- AttackType = วิธีตี (Melee วิ่งเข้าไป / Ranged ยิงจากไกล) · Role = บทบาทในทีม
 Config.SUMMONS = {
-	LeafFox = { Name = "Leaf Fox", Element = "Nature", AttackType = "Melee", Rarity = "Common" },
-	BubbleNewt = { Name = "Bubble Newt", Element = "Water", AttackType = "Ranged", Rarity = "Common" },
-	EmberPup = { Name = "Ember Pup", Element = "Fire", AttackType = "Melee", Rarity = "Common" },
-	TideSerpent = { Name = "Tide Serpent", Element = "Water", AttackType = "Melee", Rarity = "Rare" },
-	ShadowBat = { Name = "Shadow Bat", Element = "Shadow", AttackType = "Ranged", Rarity = "Rare" },
-	ThornBoar = { Name = "Thorn Boar", Element = "Nature", AttackType = "Melee", Rarity = "Rare" },
-	FlameLynx = { Name = "Flame Lynx", Element = "Fire", AttackType = "Melee", Rarity = "Epic" },
-	MoonOwl = { Name = "Moon Owl", Element = "Light", AttackType = "Ranged", Rarity = "Epic" },
-	StormGriffin = { Name = "Storm Griffin", Element = "Light", AttackType = "Ranged", Rarity = "Legendary" },
-	AbyssKirin = { Name = "Abyss Kirin", Element = "Shadow", AttackType = "Melee", Rarity = "Mythic" },
+	LeafFox = {
+		Name = "Breeze Fox",
+		Element = "Wind",
+		AttackType = "Melee",
+		Role = "Attacker",
+		Rarity = "Common",
+	},
+	BubbleNewt = {
+		Name = "Bubble Newt",
+		Element = "Water",
+		AttackType = "Ranged",
+		Role = "Supporter",
+		Rarity = "Common",
+	},
+	EmberPup = {
+		Name = "Ember Pup",
+		Element = "Fire",
+		AttackType = "Melee",
+		Role = "Defender",
+		Rarity = "Common",
+	},
+	TideSerpent = {
+		Name = "Tide Serpent",
+		Element = "Water",
+		AttackType = "Melee",
+		Role = "Defender",
+		Rarity = "Rare",
+	},
+	ShadowBat = {
+		Name = "Shadow Bat",
+		Element = "Shadow",
+		AttackType = "Ranged",
+		Role = "Attacker",
+		Rarity = "Rare",
+	},
+	ThornBoar = {
+		Name = "Gale Boar",
+		Element = "Wind",
+		AttackType = "Melee",
+		Role = "Defender",
+		Rarity = "Rare",
+	},
+	FlameLynx = {
+		Name = "Flame Lynx",
+		Element = "Fire",
+		AttackType = "Melee",
+		Role = "Attacker",
+		Rarity = "Epic",
+	},
+	MoonOwl = {
+		Name = "Moon Owl",
+		Element = "Light",
+		AttackType = "Ranged",
+		Role = "Supporter",
+		Rarity = "Epic",
+	},
+	StormGriffin = {
+		Name = "Storm Griffin",
+		Element = "Wind",
+		AttackType = "Ranged",
+		Role = "Attacker",
+		Rarity = "Legendary",
+	},
+	AbyssKirin = {
+		Name = "Abyss Kirin",
+		Element = "Shadow",
+		AttackType = "Melee",
+		Role = "Defender",
+		Rarity = "Mythic",
+	},
 }
 
--- ไข่: 1 ใบต่อ 1 โลก · Rates = % ของแต่ละระดับ (รวมกันควรได้ 100) · Creatures = ตัวที่ออกได้
+-- ไข่: จ่ายด้วย Gems · ปลดตามด่าน (UnlockStage = ต้องเปิดด่านนี้แล้ว) — ด่านไกลขึ้นไข่แรร์ขึ้น
+-- Rates = % ของแต่ละระดับ (รวมกันควรได้ 100) · Creatures = ตัวที่ออกได้
 -- สุ่มระดับก่อน แล้วสุ่มตัวในระดับนั้น — ทุกระดับใน Rates ต้องมีตัวใน Creatures อย่างน้อย 1 ตัว
-Config.EGG_ORDER = { "Forest" }
+local ALL_CREATURES = {
+	"LeafFox",
+	"BubbleNewt",
+	"EmberPup",
+	"TideSerpent",
+	"ShadowBat",
+	"ThornBoar",
+	"FlameLynx",
+	"MoonOwl",
+	"StormGriffin",
+	"AbyssKirin",
+}
+Config.EGG_ORDER = { "Forest", "Ember" }
 Config.EGGS = {
 	Forest = {
 		Name = "Forest Egg",
-		Price = 100,
+		Price = 10, -- Gems
+		UnlockStage = 1,
 		Rates = { Common = 70, Rare = 22, Epic = 6.5, Legendary = 1.4, Mythic = 0.1 },
-		Creatures = {
-			"LeafFox",
-			"BubbleNewt",
-			"EmberPup",
-			"TideSerpent",
-			"ShadowBat",
-			"ThornBoar",
-			"FlameLynx",
-			"MoonOwl",
-			"StormGriffin",
-			"AbyssKirin",
-		},
+		Creatures = ALL_CREATURES,
+	},
+	Ember = {
+		Name = "Ember Egg",
+		Price = 25, -- Gems
+		UnlockStage = 4,
+		Rates = { Common = 40, Rare = 38, Epic = 16, Legendary = 5, Mythic = 1 },
+		Creatures = ALL_CREATURES,
 	},
 }
 Config.ROLL_COUNTS = { 1, 3 } -- สุ่ม 1 / สุ่ม 3

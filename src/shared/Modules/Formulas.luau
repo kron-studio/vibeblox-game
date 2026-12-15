@@ -98,8 +98,13 @@ export type SummonStats = {
 	Name: string,
 	Element: string,
 	AttackType: string,
+	Role: string,
 	Rarity: string,
 	MaxLevel: number,
+	MaxHealth: number,
+	Heal: number,
+	RespawnTime: number,
+	SellValue: number,
 	Damage: number,
 	AttackCooldown: number,
 	Speed: number,
@@ -114,13 +119,20 @@ function Formulas.summonStats(kind: string, level: number): SummonStats?
 	end
 	local attack = (Config.ATTACK_TYPES :: any)[def.AttackType]
 	local rarity = (Config.RARITIES :: any)[def.Rarity]
+	local role = (Config.ROLES :: any)[def.Role] or Config.ROLES.Attacker
+	local growth = rarity.Multiplier * (1 + (level - 1) * Config.SUMMON_LEVEL_BONUS)
 	return {
 		Name = def.Name,
 		Element = def.Element,
 		AttackType = def.AttackType,
+		Role = def.Role or "Attacker",
 		Rarity = def.Rarity,
 		MaxLevel = rarity.MaxLevel,
-		Damage = attack.Damage * rarity.Multiplier * (1 + (level - 1) * Config.SUMMON_LEVEL_BONUS),
+		MaxHealth = math.floor(Config.SUMMON_BASE_HEALTH * role.Health * growth),
+		Heal = role.Heal,
+		RespawnTime = role.RespawnTime,
+		SellValue = rarity.SellValue * level,
+		Damage = attack.Damage * role.Damage * growth,
 		AttackCooldown = attack.AttackCooldown,
 		Speed = attack.Speed,
 		Reach = attack.Reach,

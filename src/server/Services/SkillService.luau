@@ -101,6 +101,34 @@ function SkillService.refundRaceSkills(player: Player)
 	sync(player)
 end
 
+-- เปลี่ยนเผ่า (ผู้เล่น): คืน Skill Points ทั้งหมด (ค่าพื้นฐาน + สกิลเผ่า) ให้อัปใหม่
+function SkillService.refundAll(player: Player)
+	PlayerData.update(player, function(d)
+		local refund = d.StatHealth + d.StatAttack + d.StatSpeed
+		for _, rank in d.RaceSkills do
+			refund += rank * Config.RACE_SKILL_COST
+		end
+		d.SkillPoints += refund
+		d.StatHealth = 0
+		d.StatAttack = 0
+		d.StatSpeed = 0
+		d.RaceSkills = {}
+	end)
+	sync(player)
+end
+
+-- Rebirth: ล้าง skill tree ทั้งหมด (point หายไปด้วย — เก็บใหม่ตอนเลเวลอัป)
+function SkillService.resetAll(player: Player)
+	PlayerData.update(player, function(d)
+		d.SkillPoints = 0
+		d.StatHealth = 0
+		d.StatAttack = 0
+		d.StatSpeed = 0
+		d.RaceSkills = {}
+	end)
+	sync(player)
+end
+
 function SkillService.Init(services)
 	PlayerData = services.PlayerData
 end

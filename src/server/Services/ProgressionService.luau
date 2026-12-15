@@ -10,7 +10,7 @@ local Formulas = require(ReplicatedStorage.Shared.Modules.Formulas)
 local RateLimit = require(ReplicatedStorage.Shared.Modules.RateLimit)
 
 local ProgressionService = {}
-local PlayerData, StageService
+local PlayerData, StageService, SkillService
 
 export type Rewards = { Coins: number?, XP: number?, Gems: number? }
 
@@ -67,6 +67,8 @@ local function rebirth(player: Player): (boolean, string?)
 	local count = 0
 	PlayerData.update(player, function(d)
 		d.Coins = Config.STARTING_COINS
+		d.Level = 1
+		d.XP = 0
 		d.StageUnlocked = 1
 		d.StageKills = 0
 		d.BossDefeated = false
@@ -74,6 +76,7 @@ local function rebirth(player: Player): (boolean, string?)
 		d.RebirthTokens += Config.REBIRTH_TOKENS
 		count = d.Rebirths
 	end)
+	SkillService.resetAll(player) -- GDD 3.8: Rebirth รีเซ็ต skill tree ทั้งหมด
 	StageService.travel(player, 1)
 	notify(
 		player,
@@ -86,6 +89,7 @@ end
 function ProgressionService.Init(services)
 	PlayerData = services.PlayerData
 	StageService = services.StageService
+	SkillService = services.SkillService
 end
 
 function ProgressionService.Start()

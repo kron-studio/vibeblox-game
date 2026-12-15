@@ -12,17 +12,17 @@ Theme.RARITY_COLORS = {
 } :: { [string]: Color3 }
 
 Theme.RACE_COLORS = {
+	Undine = Color3.fromRGB(70, 175, 255),
 	Elf = Color3.fromRGB(110, 230, 120),
 	Dragon = Color3.fromRGB(255, 125, 50),
-	Vampire = Color3.fromRGB(215, 40, 70),
-	Lich = Color3.fromRGB(150, 115, 255),
-	Fairy = Color3.fromRGB(255, 150, 230),
+	Angel = Color3.fromRGB(255, 235, 150),
+	Demon = Color3.fromRGB(200, 40, 70),
 } :: { [string]: Color3 }
 
 Theme.ELEMENT_COLORS = {
 	Fire = Color3.fromRGB(255, 110, 50),
 	Water = Color3.fromRGB(60, 150, 255),
-	Nature = Color3.fromRGB(90, 210, 90),
+	Wind = Color3.fromRGB(150, 235, 200),
 	Light = Color3.fromRGB(255, 235, 130),
 	Shadow = Color3.fromRGB(120, 70, 170),
 } :: { [string]: Color3 }
@@ -30,7 +30,7 @@ Theme.ELEMENT_COLORS = {
 Theme.ELEMENT_LABELS = {
 	Fire = "🔥 Fire",
 	Water = "💧 Water",
-	Nature = "🌿 Nature",
+	Wind = "🌪️ Wind",
 	Light = "✨ Light",
 	Shadow = "🌑 Shadow",
 } :: { [string]: string }
@@ -38,6 +38,12 @@ Theme.ELEMENT_LABELS = {
 Theme.ATTACK_TYPE_LABELS = {
 	Melee = "⚔️ ระยะใกล้",
 	Ranged = "🏹 ระยะไกล",
+} :: { [string]: string }
+
+Theme.ROLE_LABELS = {
+	Defender = "🛡️ Defender",
+	Attacker = "🗡️ Attacker",
+	Supporter = "💚 Supporter",
 } :: { [string]: string }
 
 Theme.COIN = Color3.fromRGB(255, 205, 60)

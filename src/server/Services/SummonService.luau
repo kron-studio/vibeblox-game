@@ -1,6 +1,10 @@
 --!strict
--- สัตว์เวท (Summon): สุ่มไข่ด้วย Coins (สุ่ม 1 / 3), ใส่/ถอดทีม, ปล่อยสัตว์, EXP/เลเวล (ตันตามความหายาก)
+-- สัตว์เวท (Summon): สุ่มไข่ด้วย Gems (สุ่ม 1 / 3, ไข่ปลดตามด่าน), ใส่/ถอดทีม, ปล่อยสัตว์ (ได้ Coins ตาม SellValue),
+-- EXP/เลเวล (ตันตามความหายาก) · บทบาท Defender / Attacker / Supporter (Supporter ฟื้น HP เจ้าของตอนตี)
 -- ตัวสัตว์เดินตามเจ้าของและตีมอนรอบตัว: ระยะใกล้วิ่งเข้าไปตี · ระยะไกลยืนห่างแล้วยิง
+-- สัตว์มี HP — มอนตีได้ (ลำดับเป้าดู Config.ROLES) ตายแล้วเกิดใหม่ตาม RespawnTime
+--   services.SummonService.targetsNear(position, radius) → { SummonTarget }
+--   services.SummonService.damageSummon(target, amount)
 -- ส่งข้อมูลให้ UI ผ่าน Attribute "SummonsJson" / "EquippedJson"
 
 local HttpService = game:GetService("HttpService")
@@ -30,10 +34,19 @@ type Follower = {
 	align: AlignPosition,
 	orient: AlignOrientation,
 	label: TextLabel,
+	healthFill: Frame,
 	halfHeight: number,
 	hover: number,
 	lastAttack: number,
+	owner: Player,
+	role: string,
+	health: number,
+	maxHealth: number,
+	dead: boolean,
+	respawnAt: number,
 }
+
+export type SummonTarget = { follower: Follower, position: Vector3, priority: number }
 
 local SummonService = {}
 local PlayerData, EnemyService
@@ -87,7 +100,7 @@ local function labelText(entry: any): string
 	return `{def.Name} Lv.{entry.Level}`
 end
 
-local function createFollower(id: string, entry: any, position: Vector3): Follower
+local function createFollower(player: Player, id: string, entry: any, position: Vector3): Follower
 	local def = (Config.SUMMONS :: any)[entry.Kind]
 	local visual = VISUALS[def.AttackType]
 	local elementColor = Theme.ELEMENT_COLORS[def.Element] or Theme.TEXT
@@ -153,12 +166,12 @@ local function createFollower(id: string, entry: any, position: Vector3): Follow
 	orient.Parent = root
 
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(120, 22)
-	gui.StudsOffset = Vector3.new(0, visual.Size.Y / 2 + 1, 0)
+	gui.Size = UDim2.fromOffset(120, 30)
+	gui.StudsOffset = Vector3.new(0, visual.Size.Y / 2 + 1.2, 0)
 	gui.MaxDistance = 60
 	gui.Parent = root
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
+	label.Size = UDim2.fromScale(1, 0.7)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
@@ -166,11 +179,24 @@ local function createFollower(id: string, entry: any, position: Vector3): Follow
 	label.TextStrokeTransparency = 0.3
 	label.Text = labelText(entry)
 	label.Parent = gui
+	local barBack = Instance.new("Frame")
+	barBack.Position = UDim2.fromScale(0.15, 0.76)
+	barBack.Size = UDim2.fromScale(0.7, 0.2)
+	barBack.BackgroundColor3 = Color3.fromRGB(30, 20, 30)
+	barBack.BorderSizePixel = 0
+	barBack.Parent = gui
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(110, 230, 90)
+	fill.BorderSizePixel = 0
+	fill.Parent = barBack
 
 	model.Parent = folder
 	pcall(function()
 		root:SetNetworkOwner(nil)
 	end)
+	local stats = Formulas.summonStats(entry.Kind, entry.Level)
+	local maxHealth = if stats then stats.MaxHealth else Config.SUMMON_BASE_HEALTH
 	return {
 		id = id,
 		model = model,
@@ -178,9 +204,16 @@ local function createFollower(id: string, entry: any, position: Vector3): Follow
 		align = align,
 		orient = orient,
 		label = label,
+		healthFill = fill,
 		halfHeight = visual.Size.Y / 2,
 		hover = visual.Hover,
 		lastAttack = 0,
+		owner = player,
+		role = if stats then stats.Role else "Attacker",
+		health = maxHealth,
+		maxHealth = maxHealth,
+		dead = false,
+		respawnAt = 0,
 	}
 end
 
@@ -219,8 +252,19 @@ local function refreshFollowers(player: Player)
 			local follower = list[id]
 			if follower then
 				follower.label.Text = labelText(entry)
+				local stats = Formulas.summonStats(entry.Kind, entry.Level)
+				if stats and stats.MaxHealth ~= follower.maxHealth then
+					follower.health =
+						math.min(follower.health + stats.MaxHealth - follower.maxHealth, stats.MaxHealth)
+					follower.maxHealth = stats.MaxHealth
+				end
 			elseif root then
-				list[id] = createFollower(id, entry, root.Position + Vector3.new(rng:NextNumber(-3, 3), 0, 3))
+				list[id] = createFollower(
+					player,
+					id,
+					entry,
+					root.Position + Vector3.new(rng:NextNumber(-3, 3), 0, 3)
+				)
 			end
 		end
 	end
@@ -245,9 +289,12 @@ local function summon(player: Player, eggId: unknown, count: unknown): (boolean,
 	if not egg or not data then
 		return false, nil
 	end
+	if data.StageUnlocked < (egg.UnlockStage or 1) then
+		return false, `ไข่นี้ปลดเมื่อเปิดด่าน {egg.UnlockStage}`
+	end
 	local price = egg.Price * count
-	if data.Coins < price then
-		return false, `ต้องใช้ {Formulas.format(price)} Coins`
+	if data.Gems < price then
+		return false, `ต้องใช้ {Formulas.format(price)} Gems`
 	end
 	if countSummons(data) + count > Config.MAX_SUMMONS then
 		return false,
@@ -255,7 +302,7 @@ local function summon(player: Player, eggId: unknown, count: unknown): (boolean,
 	end
 	local results = {}
 	PlayerData.update(player, function(d)
-		d.Coins -= price
+		d.Gems -= price
 		for _ = 1, count do
 			local id = tostring(d.NextSummonId)
 			local kind = rollKind(egg)
@@ -317,10 +364,22 @@ local function release(player: Player, id: unknown): (boolean, string?)
 	if table.find(data.Equipped, id :: string) then
 		return false, "ถอดออกจากทีมก่อน"
 	end
+	local entry = data.Summons[id :: string]
+	local stats = Formulas.summonStats(entry.Kind, entry.Level)
+	local coins = if stats then stats.SellValue else 0
 	PlayerData.update(player, function(d)
 		d.Summons[id :: string] = nil
+		d.Coins += coins
 	end)
 	sync(player)
+	if coins > 0 then
+		Net.event("Notify")
+			:FireClient(
+				player,
+				`ปล่อยสัตว์ได้ {Formulas.format(coins)} Coins`,
+				"Good"
+			)
+	end
 	return true
 end
 
@@ -350,6 +409,66 @@ function SummonService.grantXP(player: Player, amount: number)
 	sync(player)
 end
 
+local function updateHealthBar(follower: Follower)
+	follower.healthFill.Size = UDim2.fromScale(math.clamp(follower.health / follower.maxHealth, 0, 1), 1)
+end
+
+-- มอนหาเป้าที่เป็นสัตว์รอบตัว (EnemyService เลือกตาม priority แล้วระยะ)
+function SummonService.targetsNear(position: Vector3, radius: number): { SummonTarget }
+	local result = {}
+	local flatPosition = Vector3.new(position.X, 0, position.Z)
+	for _, list in followers do
+		for _, follower in list do
+			if not follower.dead then
+				local here = follower.root.Position
+				if (Vector3.new(here.X, 0, here.Z) - flatPosition).Magnitude <= radius then
+					local role = (Config.ROLES :: any)[follower.role] or Config.ROLES.Attacker
+					table.insert(
+						result,
+						{ follower = follower, position = here, priority = role.TargetPriority }
+					)
+				end
+			end
+		end
+	end
+	return result
+end
+
+function SummonService.isAlive(target: SummonTarget): boolean
+	return not target.follower.dead and target.follower.model.Parent ~= nil
+end
+
+function SummonService.damageSummon(target: SummonTarget, amount: number)
+	local follower = target.follower
+	if follower.dead then
+		return
+	end
+	follower.health -= math.max(1, math.floor(amount + 0.5))
+	if follower.health > 0 then
+		updateHealthBar(follower)
+		return
+	end
+	-- ตาย → ซ่อนตัว แล้วเกิดใหม่ตาม RespawnTime ของบทบาท
+	local role = (Config.ROLES :: any)[follower.role] or Config.ROLES.Attacker
+	follower.dead = true
+	follower.respawnAt = os.clock() + role.RespawnTime
+	follower.model.Parent = nil
+	Net.event("Notify"):FireClient(
+		follower.owner,
+		`{follower.model.Name} ล้ม! เกิดใหม่ใน {role.RespawnTime} วิ`,
+		"Bad"
+	)
+end
+
+local function revive(follower: Follower, at: Vector3)
+	follower.dead = false
+	follower.health = follower.maxHealth
+	follower.root.CFrame = CFrame.new(at)
+	follower.align.Position = at
+	follower.model.Parent = folder
+	updateHealthBar(follower)
+end
+
 local function slotOffset(index: number, count: number): Vector3
 	return Vector3.new((index - (count + 1) / 2) * 4, 0, 5)
 end
@@ -370,7 +489,10 @@ local function thinkFor(player: Player, list: { [string]: Follower }, now: numbe
 		local follower = list[id]
 		local entry = data.Summons[id]
 		local stats = entry and Formulas.summonStats(entry.Kind, entry.Level)
-		if follower and stats then
+		if follower and follower.dead and now >= follower.respawnAt then
+			revive(follower, ownerPosition + Vector3.new(0, follower.hover, 3))
+		end
+		if follower and stats and not follower.dead then
 			local y = groundY + follower.halfHeight + follower.hover
 			local here = follower.root.Position
 			local slot = (owner.CFrame * CFrame.new(slotOffset(index, count))).Position
@@ -399,6 +521,15 @@ local function thinkFor(player: Player, list: { [string]: Follower }, now: numbe
 						local style = if stats.AttackType == "Ranged" then "Bolt" else "Slash"
 						attackFx:FireAllClients(here, targetPosition, color, style)
 						EnemyService.damage(target, stats.Damage * rebirth, player, "Summon")
+						if stats.Heal > 0 then
+							local humanoid = (owner.Parent :: Model):FindFirstChildOfClass("Humanoid")
+							if humanoid and humanoid.Health > 0 then
+								humanoid.Health = math.min(
+									humanoid.MaxHealth,
+									humanoid.Health + humanoid.MaxHealth * stats.Heal
+								)
+							end
+						end
 					end
 				end
 				if offset.Magnitude > 0.5 then

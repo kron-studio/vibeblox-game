@@ -1,5 +1,6 @@
 --!strict
 -- มอน/บอส: เกิด, AI (เดินเล่น → ไล่ → ตี → กลับบ้าน), รับดาเมจ, ตายแล้วแจกรางวัลตามสัดส่วนดาเมจ
+-- เลือกเป้าตามลำดับ (GDD 3.6): สัตว์ Defender → Attacker → Supporter → ผู้เล่น · ลำดับเดียวกันเลือกตัวใกล้สุด
 --   services.EnemyService.findNearest(position, radius) → Enemy?
 --   services.EnemyService.damage(enemy, amount, player, "Player" | "Summon")
 --   services.EnemyService.damageArea(center, radius, amount, player, kind)
@@ -373,27 +374,53 @@ function EnemyService.damageArea(
 	end
 end
 
-local function findTarget(enemy: Enemy, now: number): (Player?, Vector3?)
+-- เป้าของมอน: ผู้เล่น หรือสัตว์ของผู้เล่น
+type Target = { player: Player?, summon: any?, position: Vector3 }
+
+local function findTarget(enemy: Enemy, now: number): Target?
 	local leash = Config.ENEMY_LEASH_RANGE
-	local attacker = enemy.lastAttacker
-	if attacker and now - enemy.lastAttackedAt < 6 then
-		local position = alivePosition(attacker)
-		if position and (flat(position, enemy.groundY) - enemy.home).Magnitude < leash then
-			return attacker, position
+	local here = enemy.root.Position
+	local function inLeash(position: Vector3): boolean
+		return (flat(position, enemy.groundY) - enemy.home).Magnitude < leash
+	end
+	local function distance(position: Vector3): number
+		return (flat(position, 0) - flat(here, 0)).Magnitude
+	end
+
+	local best: Target? = nil
+	local bestPriority, bestDistance = math.huge, math.huge
+	local function consider(target: Target, priority: number)
+		local d = distance(target.position)
+		if d > enemy.aggro or not inLeash(target.position) then
+			return
+		end
+		if priority < bestPriority or (priority == bestPriority and d < bestDistance) then
+			best, bestPriority, bestDistance = target, priority, d
 		end
 	end
-	local here = enemy.root.Position
-	local best, bestPosition, bestDistance = nil, nil, enemy.aggro
+
+	for _, summon in SummonService.targetsNear(here, enemy.aggro) do
+		consider({ summon = summon, position = summon.position }, summon.priority)
+	end
 	for _, player in Players:GetPlayers() do
 		local position = alivePosition(player)
 		if position then
-			local distance = (flat(position, 0) - flat(here, 0)).Magnitude
-			if distance < bestDistance and (flat(position, enemy.groundY) - enemy.home).Magnitude < leash then
-				best, bestPosition, bestDistance = player, position, distance
-			end
+			consider({ player = player, position = position }, Config.PLAYER_TARGET_PRIORITY)
 		end
 	end
-	return best, bestPosition
+	if best then
+		return best
+	end
+
+	-- ไม่มีใครในระยะ แต่เพิ่งโดนตีจากไกล → ไล่คนตี
+	local attacker = enemy.lastAttacker
+	if attacker and now - enemy.lastAttackedAt < 6 then
+		local position = alivePosition(attacker)
+		if position and inLeash(position) then
+			return { player = attacker, position = position }
+		end
+	end
+	return nil
 end
 
 local function face(enemy: Enemy, from: Vector3, toward: Vector3)
@@ -404,13 +431,13 @@ end
 
 local function think(enemy: Enemy, now: number)
 	local here = flat(enemy.root.Position, enemy.groundY)
-	local target, targetPosition = nil, nil
+	local target: Target? = nil
 	if not enemy.returning then
-		target, targetPosition = findTarget(enemy, now)
+		target = findTarget(enemy, now)
 	end
 
-	if target and targetPosition then
-		local goal = flat(targetPosition, enemy.groundY)
+	if target then
+		local goal = flat(target.position, enemy.groundY)
 		local offset = goal - here
 		local reach = Config.ENEMY_ATTACK_REACH + enemy.radius
 		if offset.Magnitude > reach then
@@ -419,7 +446,11 @@ local function think(enemy: Enemy, now: number)
 			enemy.align.Position = here
 			if now - enemy.lastAttack >= enemy.attackCooldown then
 				enemy.lastAttack = now
-				CombatService.damagePlayer(target, enemy.damage)
+				if target.summon then
+					SummonService.damageSummon(target.summon, enemy.damage)
+				elseif target.player then
+					CombatService.damagePlayer(target.player, enemy.damage)
+				end
 			end
 		end
 		face(enemy, here, goal)

@@ -92,7 +92,7 @@ function RebirthController.Start()
 			`ได้: ตัวคูณ Coins/พลังเป็น x{Formulas.rebirthMultiplier(
 				rebirths + 1
 			)} ถาวร + {Config.REBIRTH_TOKENS} Token`,
-			"รีเซ็ต: Coins และด่าน (เลเวล, skill, สัตว์ ยังอยู่)",
+			"รีเซ็ต: Coins, ด่าน, เลเวล และ skill tree ทั้งหมด (สัตว์ยังอยู่)",
 		}, "\n")
 		button.BackgroundColor3 = if ready then REBIRTH_COLOR else Theme.PANEL
 	end
