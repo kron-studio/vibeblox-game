@@ -147,10 +147,12 @@ function BagController.Start()
 				}
 			)
 			local element = Theme.ELEMENT_LABELS[stats.Element] or stats.Element
-			local attackType = Theme.ATTACK_TYPE_LABELS[stats.AttackType] or stats.AttackType
+			local role = Theme.ROLE_LABELS[stats.Role] or stats.Role
 			Ui.label(
 				row,
-				`{stats.Rarity} · {element} · {attackType} · ดาเมจ {Formulas.format(stats.Damage)}`,
+				`{stats.Rarity} · {element} · {role} · ดาเมจ {Formulas.format(stats.Damage)} · HP {Formulas.format(
+					stats.MaxHealth
+				)}`,
 				UDim2.new(1, -250, 0, 20),
 				{
 					Position = UDim2.fromOffset(16, 32),
@@ -175,7 +177,7 @@ function BagController.Start()
 				local releaseButton: TextButton
 				releaseButton = Ui.button(
 					row,
-					"ปล่อย",
+					`ปล่อย +{Formulas.format(stats.SellValue)}🪙`,
 					Color3.fromRGB(90, 85, 110),
 					UDim2.fromOffset(100, 42),
 					function()

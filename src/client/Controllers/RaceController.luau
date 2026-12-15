@@ -1,5 +1,5 @@
 --!strict
--- หน้าเลือกเผ่า: ขึ้นเองตอนยังไม่มีเผ่า (เลือกได้ครั้งเดียว)
+-- หน้าเลือกเผ่า: ขึ้นเองตอนยังไม่มีเผ่า · ปุ่ม "เปลี่ยนเผ่า" (จ่าย Rebirth Token, คืน Skill Points ทั้งหมด)
 -- ปุ่ม "Dev: เผ่า" โผล่เฉพาะ dev (server ตั้ง Attribute IsDev และตรวจซ้ำทุกครั้ง)
 
 local Players = game:GetService("Players")
@@ -22,7 +22,8 @@ local Notify
 local overlay: Frame
 local title: TextLabel
 local closeButton: TextButton
-local devMode = false
+type Mode = "Choose" | "Change" | "Dev"
+local mode: Mode = "Choose"
 local busy = false
 
 local function statLines(def: any): string
@@ -39,12 +40,17 @@ local function statLines(def: any): string
 	return table.concat(lines, "\n")
 end
 
-local function show(isDev: boolean)
-	devMode = isDev
-	title.Text = if isDev
-		then "Dev: เปลี่ยนเผ่า"
-		else "เลือกเผ่า Mystic Creature ของคุณ"
-	closeButton.Visible = isDev
+local function show(newMode: Mode)
+	mode = newMode
+	if mode == "Dev" then
+		title.Text = "Dev: เปลี่ยนเผ่า"
+	elseif mode == "Change" then
+		title.Text =
+			`เปลี่ยนเผ่า ({Config.RACE_CHANGE_TOKEN_COST} Rebirth Token · คืน Skill Points ทั้งหมด)`
+	else
+		title.Text = "เลือกเผ่า Mystic Creature ของคุณ"
+	end
+	closeButton.Visible = mode ~= "Choose"
 	overlay.Visible = true
 end
 
@@ -53,8 +59,12 @@ local function pick(race: string)
 		return
 	end
 	busy = true
-	local remote = Net.func(if devMode then "DevSetRace" else "ChooseRace")
-	local ok, result = pcall(function()
+	local remoteName = if mode == "Dev"
+		then "DevSetRace"
+		elseif mode == "Change" then "ChangeRace"
+		else "ChooseRace"
+	local remote = Net.func(remoteName)
+	local ok, result, message = pcall(function()
 		return remote:InvokeServer(race)
 	end)
 	busy = false
@@ -62,7 +72,9 @@ local function pick(race: string)
 		overlay.Visible = false
 	elseif Notify then
 		Notify.show(
-			"เลือกเผ่าไม่สำเร็จ ลองอีกครั้ง",
+			if ok and type(message) == "string"
+				then message
+				else "เลือกเผ่าไม่สำเร็จ ลองอีกครั้ง",
 			"Bad"
 		)
 	end
@@ -149,7 +161,7 @@ function RaceController.Start()
 	-- ยังไม่มีเผ่า → บังคับเลือก
 	local function checkRace()
 		if player:GetAttribute("Race") == "" then
-			show(false)
+			show("Choose")
 		end
 	end
 	player:GetAttributeChangedSignal("Race"):Connect(checkRace)
@@ -160,12 +172,18 @@ function RaceController.Start()
 	local function checkDev()
 		if player:GetAttribute("IsDev") == true and not devButton then
 			devButton = Ui.sideButton("🛠 Dev: เผ่า", 99, Color3.fromRGB(90, 90, 110), function()
-				show(true)
+				show("Dev")
 			end)
 		end
 	end
 	player:GetAttributeChangedSignal("IsDev"):Connect(checkDev)
 	checkDev()
+
+	Ui.sideButton("🧬 เปลี่ยนเผ่า", 5, Color3.fromRGB(150, 90, 200), function()
+		if player:GetAttribute("Race") ~= "" then
+			show("Change")
+		end
+	end)
 end
 
 return RaceController

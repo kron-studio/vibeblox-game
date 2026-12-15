@@ -1,7 +1,8 @@
 --!strict
--- หน้าสุ่มไข่: โชว์อัตราดรอป, สุ่ม 1 / สุ่ม 3 ด้วย Coins, แอนิเมชันเปิดไข่
+-- หน้าสุ่มไข่: เลือกไข่ (ปลดตามด่าน), โชว์อัตราดรอป, สุ่ม 1 / สุ่ม 3 ด้วย Gems, แอนิเมชันเปิดไข่
 -- สุ่มจริงที่ server (SummonService) — client แค่ขอและโชว์ผล
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -12,6 +13,8 @@ local Modules = Shared:WaitForChild("Modules")
 local Formulas = require(Modules:WaitForChild("Formulas"))
 local Theme = require(Modules:WaitForChild("Theme"))
 local Ui = require(Modules:WaitForChild("Ui"))
+
+local player = Players.LocalPlayer
 
 local CARD_SIZE = Vector2.new(104, 150)
 local MAX_CARDS = 3
@@ -26,32 +29,77 @@ end
 function SummonController.Start()
 	local summonRemote = Net.func("Summon")
 	local eggId = Config.EGG_ORDER[1]
-	local egg = (Config.EGGS :: any)[eggId]
-	local panel = Ui.panel(`🥚 {egg.Name}`, Vector2.new(580, 440))
+	local panel = Ui.panel("🥚 Summon", Vector2.new(580, 440))
 	local content = panel.content
 
-	-- ---------- ซ้าย: อัตราดรอป ----------
+	local function unlockStage(id: string): number
+		return (Config.EGGS :: any)[id].UnlockStage or 1
+	end
+	local function isUnlocked(id: string): boolean
+		local stage = player:GetAttribute("StageUnlocked")
+		return (if type(stage) == "number" then stage else 1) >= unlockStage(id)
+	end
+
+	-- ---------- ซ้าย: เลือกไข่ + อัตราดรอป ----------
 	local left = Instance.new("Frame")
 	left.Size = UDim2.new(0, 190, 1, 0)
 	left.BackgroundColor3 = Theme.PANEL_LIGHT
 	Ui.corner(left, 14)
 	left.Parent = content
+
+	local eggButtons: { [string]: TextButton } = {}
+	local rateLabels: { TextLabel } = {}
+	local rollButtons: { [number]: TextButton } = {}
+	local renderEgg: () -> ()
+
+	local y = 8
+	for _, id in Config.EGG_ORDER do
+		local button = Ui.button(left, "", Theme.PANEL, UDim2.new(1, -16, 0, 30), function()
+			eggId = id
+			renderEgg()
+		end)
+		button.Position = UDim2.fromOffset(8, y)
+		eggButtons[id] = button
+		y += 36
+	end
 	Ui.label(
 		left,
 		"อัตราดรอป",
-		UDim2.new(1, -16, 0, 28),
-		{ Position = UDim2.fromOffset(8, 8) }
+		UDim2.new(1, -16, 0, 26),
+		{ Position = UDim2.fromOffset(8, y + 2) }
 	)
-	local y = 44
-	for _, rarity in Config.RARITY_ORDER do
-		local rate = egg.Rates[rarity]
-		if rate and rate > 0 then
-			Ui.label(left, `{rarity}  {rate}%`, UDim2.new(1, -24, 0, 24), {
-				Position = UDim2.fromOffset(12, y),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextColor3 = Theme.RARITY_COLORS[rarity] or Theme.TEXT,
-			})
-			y += 30
+	local ratesTop = y + 34
+
+	function renderEgg()
+		local egg = (Config.EGGS :: any)[eggId]
+		for id, button in eggButtons do
+			local def = (Config.EGGS :: any)[id]
+			button.Text = if isUnlocked(id)
+				then def.Name
+				else `🔒 {def.Name} (ด่าน {unlockStage(id)})`
+			button.BackgroundColor3 = if id == eggId then Theme.ACCENT else Theme.PANEL
+		end
+		for _, labelItem in rateLabels do
+			labelItem:Destroy()
+		end
+		table.clear(rateLabels)
+		local rowY = ratesTop
+		for _, rarity in Config.RARITY_ORDER do
+			local rate = egg.Rates[rarity]
+			if rate and rate > 0 then
+				table.insert(
+					rateLabels,
+					Ui.label(left, `{rarity}  {rate}%`, UDim2.new(1, -24, 0, 22), {
+						Position = UDim2.fromOffset(12, rowY),
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextColor3 = Theme.RARITY_COLORS[rarity] or Theme.TEXT,
+					})
+				)
+				rowY += 26
+			end
+		end
+		for count, button in rollButtons do
+			button.Text = `สุ่ม {count} ({Formulas.format(egg.Price * count)} 💎)`
 		end
 	end
 	Ui.label(
@@ -142,15 +190,10 @@ function SummonController.Start()
 				Position = UDim2.fromOffset(5, 84),
 				TextColor3 = Theme.ELEMENT_COLORS[stats.Element] or Theme.TEXT,
 			})
-			Ui.label(
-				card,
-				Theme.ATTACK_TYPE_LABELS[stats.AttackType] or stats.AttackType,
-				UDim2.new(1, -10, 0, 20),
-				{
-					Position = UDim2.fromOffset(5, 112),
-					TextColor3 = Theme.TEXT_DIM,
-				}
-			)
+			Ui.label(card, Theme.ROLE_LABELS[stats.Role] or stats.Role, UDim2.new(1, -10, 0, 20), {
+				Position = UDim2.fromOffset(5, 112),
+				TextColor3 = Theme.TEXT_DIM,
+			})
 			local scale = Instance.new("UIScale")
 			scale.Scale = 0.6
 			scale.Parent = card
@@ -200,9 +243,9 @@ function SummonController.Start()
 	buttonLayout.Padding = UDim.new(0, 12)
 	buttonLayout.Parent = buttons
 	for _, count in Config.ROLL_COUNTS do
-		Ui.button(
+		rollButtons[count] = Ui.button(
 			buttons,
-			`สุ่ม {count} ({Formulas.format(egg.Price * count)} 🪙)`,
+			"",
 			if count == 1 then Theme.ACCENT else Color3.fromRGB(230, 140, 40),
 			UDim2.fromOffset(170, 56),
 			function()
@@ -211,9 +254,16 @@ function SummonController.Start()
 		)
 	end
 
+	renderEgg()
+	player:GetAttributeChangedSignal("StageUnlocked"):Connect(renderEgg)
+
 	Ui.sideButton("🥚 Summon", 1, Theme.ACCENT, panel.toggle)
-	Net.event("OpenPanel").OnClientEvent:Connect(function(name: unknown)
+	Net.event("OpenPanel").OnClientEvent:Connect(function(name: unknown, id: unknown)
 		if name == "Summon" then
+			if type(id) == "string" and (Config.EGGS :: any)[id] then
+				eggId = id
+				renderEgg()
+			end
 			panel.open()
 		end
 	end)

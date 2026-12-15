@@ -263,7 +263,7 @@ local function buildEggStand(folder: Folder, position: Vector3, eggId: string)
 		Material = Enum.Material.Neon,
 		Parent = folder,
 	})
-	label(shell, `{egg.Name}\n{egg.Price} Coins`, Color3.fromRGB(255, 230, 120), 5)
+	label(shell, `{egg.Name}\n{egg.Price} Gems`, Color3.fromRGB(120, 230, 255), 5)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "เปิดหน้าสุ่ม"
 	prompt.ObjectText = egg.Name
@@ -271,7 +271,7 @@ local function buildEggStand(folder: Folder, position: Vector3, eggId: string)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = shell
 	prompt.Triggered:Connect(function(player)
-		Net.event("OpenPanel"):FireClient(player, "Summon")
+		Net.event("OpenPanel"):FireClient(player, "Summon", eggId)
 	end)
 end
 
@@ -344,9 +344,11 @@ local function buildStage(index: number)
 	label(spawn, `ด่าน {index}: {stage.Name}`, Color3.fromRGB(255, 255, 255), 6)
 
 	decorate(folder, origin, theme, Random.new(index * 1000))
-	local eggId = Config.EGG_ORDER[1]
-	if index == 1 and eggId then
-		buildEggStand(folder, origin + Vector3.new(0, 0, 24), eggId)
+	-- ไข่วางที่ด่านที่ปลดไข่นั้น (UnlockStage)
+	for _, eggId in Config.EGG_ORDER do
+		if ((Config.EGGS :: any)[eggId].UnlockStage or 1) == index then
+			buildEggStand(folder, origin + Vector3.new(0, 0, 24), eggId)
+		end
 	end
 
 	if index < #Config.STAGES then
