@@ -69,7 +69,7 @@ if [ "${SKIP_IF_EMPTY:-false}" = "true" ]; then
     ARGS+=(--skip-if-empty)
 fi
 
-python3 scripts/pr_review_load.py "${ARGS[@]}"
+bash scripts/pr_review_load.sh "${ARGS[@]}"
 '''
                 }
             }
