@@ -1,0 +1,78 @@
+// Scheduled Jenkins Pipeline: PR Review Load summary -> Discord
+// Jenkins: https://jenkins.waritdev.com
+// Job type: Pipeline (from SCM -> Script Path: Jenkinsfile.pr-review-load)
+// Required Credentials:
+//   - github-pat (Username with password) -> already created for Multibranch Pipeline
+//   - discord-webhook-url (Secret text) -> standard Discord webhook URL (NO /github suffix)
+
+pipeline {
+    agent any
+
+    triggers {
+        // Every weekday at 10:00 AM Bangkok time (Asia/Bangkok)
+        cron('TZ=Asia/Bangkok\n0 10 * * 1-5')
+    }
+
+    parameters {
+        string(
+            name: 'TEAM_MEMBERS',
+            defaultValue: '',
+            description: 'Optional comma-separated GitHub usernames to always show (even with 0 PRs), e.g. WaritDev,Firstyjps'
+        )
+        booleanParam(
+            name: 'DRY_RUN',
+            defaultValue: false,
+            description: 'Print report to Jenkins console only without posting to Discord'
+        )
+        booleanParam(
+            name: 'SKIP_IF_EMPTY',
+            defaultValue: false,
+            description: 'Skip Discord message when there are no ready-for-review open PRs'
+        )
+    }
+
+    options {
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+        timeout(time: 5, unit: 'MINUTES')
+        timestamps()
+    }
+
+    environment {
+        GITHUB_REPO = 'kron-studio/vibeblox-game'
+    }
+
+    stages {
+        stage('Report PR Review Load') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'github-pat',
+                        usernameVariable: 'GITHUB_USER',
+                        passwordVariable: 'GITHUB_TOKEN'
+                    ),
+                    string(
+                        credentialsId: 'discord-webhook-url',
+                        variable: 'DISCORD_WEBHOOK_URL'
+                    )
+                ]) {
+                    sh '''#!/usr/bin/env bash
+set -euo pipefail
+
+ARGS=(--repo "$GITHUB_REPO")
+if [ -n "${TEAM_MEMBERS:-}" ]; then
+    ARGS+=(--team "$TEAM_MEMBERS")
+fi
+if [ "${DRY_RUN:-false}" = "true" ]; then
+    ARGS+=(--dry-run)
+fi
+if [ "${SKIP_IF_EMPTY:-false}" = "true" ]; then
+    ARGS+=(--skip-if-empty)
+fi
+
+python3 scripts/pr_review_load.py "${ARGS[@]}"
+'''
+                }
+            }
+        }
+    }
+}
