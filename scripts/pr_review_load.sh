@@ -315,11 +315,18 @@ case "${WEBHOOK_URL%/}" in
         ;;
 esac
 
-curl -fsS --fail-with-body \
+DISCORD_RESP="${WORK_DIR}/discord_response.txt"
+DISCORD_CODE="$(curl -sS -o "$DISCORD_RESP" -w "%{http_code}" \
     -H "Content-Type: application/json" \
     -H "User-Agent: vibeblox-jenkins-pr-review-load" \
     -d @"$PAYLOAD_FILE" \
-    "$WEBHOOK_URL" >/dev/null
+    "$WEBHOOK_URL")"
+
+if [ "$DISCORD_CODE" -lt 200 ] || [ "$DISCORD_CODE" -ge 300 ]; then
+    echo "Discord webhook error ${DISCORD_CODE}:" >&2
+    cat "$DISCORD_RESP" >&2
+    exit 1
+fi
 
 echo ""
 echo "Sent PR review load summary to Discord."
